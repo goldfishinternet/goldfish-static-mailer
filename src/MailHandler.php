@@ -34,6 +34,13 @@ final class MailHandler
         $mail->Timeout = 15;
         $mail->SMTPDebug = 0;
 
+        //$mail->Debugoutput = static function (
+        //    string $message,
+        //    int $level
+        //): void {
+        //    error_log('[SMTP ' . $level . '] ' . $message);
+        //};
+
         switch ($transport['driver']) {
 
             case 'smtp':

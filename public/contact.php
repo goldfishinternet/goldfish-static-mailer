@@ -166,6 +166,8 @@ try {
     error_log(
         '[Goldfish Static Mailer] '
         . get_class($exception)
+        . ': '
+        . $exception->getMessage()
     );
 
     respond(

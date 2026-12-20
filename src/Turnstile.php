@@ -57,6 +57,14 @@ final class Turnstile
             (int) ($settings['timeout'] ?? 10)
         );
 
+        // Temporary local debugging
+        error_log('[Turnstile] ' . json_encode([
+                'success'     => $result['success'] ?? null,
+                'hostname'    => $result['hostname'] ?? null,
+                'action'      => $result['action'] ?? null,
+                'error-codes' => $result['error-codes'] ?? [],
+            ]));
+
         return $this->validateResponse($result);
     }
 

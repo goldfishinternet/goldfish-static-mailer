@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Goldfish Static Mailer</title>
+
+    <link rel="stylesheet" href="contact.css">
+
+    <script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            async defer>
+    </script>
+
+    <script src="contact.js" defer></script>
+</head>
+<body>
+
+<main class="container">
+
+    <header>
+        <h1>Goldfish Static Mailer</h1>
+        <p>Example contact form</p>
+    </header>
+
+    <form id="contact-form"
+          action="api/contact.php"
+          method="post">
+
+        <div class="form-group">
+            <label for="FullName">Full name *</label>
+            <input type="text"
+                   name="FullName"
+                   id="FullName"
+                   maxlength="255"
+                   autocomplete="name"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label for="Telephone">Telephone</label>
+            <input type="tel"
+                   name="Telephone"
+                   id="Telephone"
+                   maxlength="20"
+                   autocomplete="tel">
+        </div>
+
+        <div class="form-group">
+            <label for="Mobile">Mobile</label>
+            <input type="tel"
+                   name="Mobile"
+                   id="Mobile"
+                   maxlength="20">
+        </div>
+
+        <div class="form-group">
+            <label for="Email">Email address *</label>
+            <input type="email"
+                   name="Email"
+                   id="Email"
+                   maxlength="255"
+                   autocomplete="email"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label for="Message">Message *</label>
+            <textarea name="Message"
+                      id="Message"
+                      rows="6"
+                      maxlength="5000"
+                      required></textarea>
+        </div>
+
+        <div class="honeypot" aria-hidden="true">
+            <label for="website">Leave this field empty</label>
+            <input type="text"
+                   name="website"
+                   id="website"
+                   tabindex="-1"
+                   autocomplete="off">
+        </div>
+
+        <div class="cf-turnstile"
+             data-sitekey="1x00000000000000000000AA"
+             data-action="contact"
+             data-theme="light">
+        </div>
+
+        <button type="submit">Send enquiry</button>
+
+        <div id="contact-response"
+             role="status"
+             aria-live="polite"></div>
+
+    </form>
+
+    <footer>
+        Goldfish Static Mailer &middot; Development Example
+    </footer>
+
+</main>
+
+</body>
+</html>
