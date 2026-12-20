@@ -16,28 +16,53 @@ final class MailHandler
 
     public function send(array $fields): bool
     {
-        $smtp = $this->config['smtp'];
         $email = $this->config['email'];
 
         $mail = new PHPMailer(true);
 
-        // SMTP configuration
-        $mail->isSMTP();
-        $mail->Host = $smtp['host'];
-        $mail->Port = (int) $smtp['port'];
-        $mail->SMTPAuth = true;
-        $mail->Username = $smtp['username'];
-        $mail->Password = $smtp['password'];
+        // Mail transport configuration
+        $transport = $this->config['transport'];
+
         $mail->Timeout = 15;
         $mail->SMTPDebug = 0;
 
-        $mail->SMTPSecure = match ($smtp['encryption']) {
-            'tls' => PHPMailer::ENCRYPTION_STARTTLS,
-            'ssl' => PHPMailer::ENCRYPTION_SMTPS,
-            default => throw new InvalidArgumentException(
-                'Invalid SMTP encryption setting.'
-            )
-        };
+        switch ($transport['driver']) {
+
+            case 'smtp':
+
+                $smtp = $this->config['smtp'];
+
+                $mail->isSMTP();
+                $mail->Host = $smtp['host'];
+                $mail->Port = (int) $smtp['port'];
+                $mail->SMTPAuth = true;
+                $mail->Username = $smtp['username'];
+                $mail->Password = $smtp['password'];
+
+                $mail->SMTPSecure = match ($smtp['encryption']) {
+                    'tls' => PHPMailer::ENCRYPTION_STARTTLS,
+                    'ssl' => PHPMailer::ENCRYPTION_SMTPS,
+                    default => throw new InvalidArgumentException(
+                        'Invalid SMTP encryption setting.'
+                    )
+                };
+
+                break;
+
+            case 'sendmail':
+
+                $mail->isSendmail();
+                $mail->Sendmail = $transport['sendmail_path']
+                    ?? '/usr/sbin/sendmail';
+
+                break;
+
+            default:
+
+                throw new InvalidArgumentException(
+                    'Unsupported mail transport.'
+                );
+        }
 
         // Message configuration
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
