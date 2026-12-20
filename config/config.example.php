@@ -76,6 +76,7 @@ return [
         'enabled'      => true,
         'max_attempts' => 5,
         'window'       => 900,
+        'retention'    => 86400,
         'storage_path' => dirname(__DIR__) . '/storage',
     ],
 
