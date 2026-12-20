@@ -1,0 +1,19 @@
+{
+  "name": "goldfish/static-mailer",
+  "description": "Lightweight, secure PHP contact form handler for static websites.",
+  "type": "library",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.3",
+    "ext-curl": "*",
+    "phpmailer/phpmailer": "^7.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Goldfish\\StaticMailer\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
