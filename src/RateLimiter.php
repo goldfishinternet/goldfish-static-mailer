@@ -27,7 +27,12 @@ final class RateLimiter
 
         $maxAttempts = (int) ($settings['max_attempts'] ?? 5);
         $window = (int) ($settings['window'] ?? 900);
-        $storagePath = $settings['storage_path'];
+        $retention = (int) ($settings['retention'] ?? 86400);
+
+        $storagePath = rtrim(
+            $settings['storage_path'],
+            '/\\'
+        );
 
         if ($maxAttempts < 1 || $window < 1) {
             throw new RuntimeException(
@@ -35,10 +40,12 @@ final class RateLimiter
             );
         }
 
+        $retention = max($window, $retention);
+
         // Ensure storage directory exists
         if (
             !is_dir($storagePath)
-            && !mkdir($storagePath, 0700, true)
+            && !@mkdir($storagePath, 0700, true)
             && !is_dir($storagePath)
         ) {
             throw new RuntimeException(
@@ -46,59 +53,40 @@ final class RateLimiter
             );
         }
 
-        // Automatically remove expired rate limiter files
-        $this->garbageCollect(
-            $storagePath,
-            max($window, (int) ($settings['retention'] ?? 86400))
+        // Shared lock for all rate limiter operations
+        $lock = @fopen(
+            $storagePath . '/rate.lock',
+            'c'
         );
 
-        // Normalise and hash the IP address
-        $key = hash('sha256', inet_pton($ipAddress));
-
-        $filename = rtrim($storagePath, '/\\')
-            . '/rate-' . $key . '.json';
-
-        $handle = fopen($filename, 'c+');
-
-        if ($handle === false) {
+        if ($lock === false) {
             throw new RuntimeException(
-                'Unable to open rate limiter storage.'
+                'Unable to open rate limiter lock.'
             );
         }
 
         try {
 
-            // Prevent concurrent requests modifying the same file
-            if (!flock($handle, LOCK_EX)) {
+            if (!flock($lock, LOCK_EX)) {
                 throw new RuntimeException(
-                    'Unable to lock rate limiter storage.'
+                    'Unable to acquire rate limiter lock.'
                 );
             }
 
-            rewind($handle);
+            // Automatically remove expired files
+            $this->garbageCollect(
+                $storagePath,
+                $retention
+            );
 
-            $contents = stream_get_contents($handle);
+            // Normalise and hash the IP address
+            $key = hash('sha256', inet_pton($ipAddress));
 
-            if ($contents === false) {
-                throw new RuntimeException(
-                    'Unable to read rate limiter storage.'
-                );
-            }
+            $filename = $storagePath
+                . '/rate-' . $key . '.json';
 
-            $attempts = $contents === ''
-                ? []
-                : json_decode(
-                    $contents,
-                    true,
-                    512,
-                    JSON_THROW_ON_ERROR
-                );
-
-            if (!is_array($attempts)) {
-                throw new RuntimeException(
-                    'Invalid rate limiter data.'
-                );
-            }
+            // Load previous attempts
+            $attempts = $this->readAttempts($filename);
 
             $now = time();
 
@@ -112,7 +100,7 @@ final class RateLimiter
                 )
             );
 
-            // Reject requests exceeding the limit
+            // Reject excessive requests
             if (count($attempts) >= $maxAttempts) {
                 return false;
             }
@@ -120,30 +108,84 @@ final class RateLimiter
             // Record the current attempt
             $attempts[] = $now;
 
-            $data = json_encode(
-                $attempts,
-                JSON_THROW_ON_ERROR
+            $this->writeAttempts(
+                $filename,
+                $attempts
             );
-
-            // Rewrite the file while retaining the lock
-            rewind($handle);
-
-            if (
-                !ftruncate($handle, 0)
-                || fwrite($handle, $data) !== strlen($data)
-                || !fflush($handle)
-            ) {
-                throw new RuntimeException(
-                    'Unable to save rate limiter data.'
-                );
-            }
 
             return true;
 
         } finally {
 
-            flock($handle, LOCK_UN);
-            fclose($handle);
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function readAttempts(string $filename): array
+    {
+        if (!is_file($filename)) {
+            return [];
+        }
+
+        $contents = @file_get_contents($filename);
+
+        if ($contents === false) {
+            throw new RuntimeException(
+                'Unable to read rate limiter data.'
+            );
+        }
+
+        $attempts = json_decode(
+            $contents,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        if (!is_array($attempts)) {
+            throw new RuntimeException(
+                'Invalid rate limiter data.'
+            );
+        }
+
+        return $attempts;
+    }
+
+    private function writeAttempts(
+        string $filename,
+        array $attempts
+    ): void {
+        $data = json_encode(
+            $attempts,
+            JSON_THROW_ON_ERROR
+        );
+
+        // Write to a temporary file before replacing
+        $temporary = $filename . '.tmp';
+
+        try {
+
+            if (
+                @file_put_contents($temporary, $data)
+                !== strlen($data)
+            ) {
+                throw new RuntimeException(
+                    'Unable to write rate limiter data.'
+                );
+            }
+
+            if (!@rename($temporary, $filename)) {
+                throw new RuntimeException(
+                    'Unable to replace rate limiter data.'
+                );
+            }
+
+        } finally {
+
+            if (is_file($temporary)) {
+                @unlink($temporary);
+            }
         }
     }
 
@@ -154,7 +196,7 @@ final class RateLimiter
         $cutoff = time() - $retention;
 
         $files = glob(
-            rtrim($storagePath, '/\\') . '/rate-*.json'
+            $storagePath . '/rate-*.json'
         );
 
         if ($files === false) {
@@ -167,34 +209,12 @@ final class RateLimiter
                 continue;
             }
 
+            clearstatcache(true, $file);
+
             $modified = @filemtime($file);
 
-            if ($modified === false || $modified >= $cutoff) {
-                continue;
-            }
-
-            // Truncate expired data under an exclusive lock.
-            // Retain the file to avoid unlinking an active lock.
-            $handle = @fopen($file, 'r+');
-
-            if ($handle === false) {
-                continue;
-            }
-
-            try {
-                if (!flock($handle, LOCK_EX | LOCK_NB)) {
-                    continue;
-                }
-
-                $stat = fstat($handle);
-
-                if ($stat !== false && $stat['mtime'] < $cutoff) {
-                    ftruncate($handle, 0);
-                    fflush($handle);
-                }
-
-            } finally {
-                fclose($handle);
+            if ($modified !== false && $modified < $cutoff) {
+                @unlink($file);
             }
         }
     }
