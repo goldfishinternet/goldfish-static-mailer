@@ -6,6 +6,7 @@
   "require": {
     "php": ">=8.3",
     "ext-curl": "*",
+    "ext-mbstring": "*",
     "phpmailer/phpmailer": "^7.0"
   },
   "autoload": {
