@@ -46,6 +46,12 @@ final class RateLimiter
             );
         }
 
+        // Automatically remove expired rate limiter files
+        $this->garbageCollect(
+            $storagePath,
+            max($window, (int) ($settings['retention'] ?? 86400))
+        );
+
         // Normalise and hash the IP address
         $key = hash('sha256', inet_pton($ipAddress));
 
@@ -138,6 +144,58 @@ final class RateLimiter
 
             flock($handle, LOCK_UN);
             fclose($handle);
+        }
+    }
+
+    private function garbageCollect(
+        string $storagePath,
+        int $retention
+    ): void {
+        $cutoff = time() - $retention;
+
+        $files = glob(
+            rtrim($storagePath, '/\\') . '/rate-*.json'
+        );
+
+        if ($files === false) {
+            return;
+        }
+
+        foreach ($files as $file) {
+
+            if (is_link($file) || !is_file($file)) {
+                continue;
+            }
+
+            $modified = @filemtime($file);
+
+            if ($modified === false || $modified >= $cutoff) {
+                continue;
+            }
+
+            // Truncate expired data under an exclusive lock.
+            // Retain the file to avoid unlinking an active lock.
+            $handle = @fopen($file, 'r+');
+
+            if ($handle === false) {
+                continue;
+            }
+
+            try {
+                if (!flock($handle, LOCK_EX | LOCK_NB)) {
+                    continue;
+                }
+
+                $stat = fstat($handle);
+
+                if ($stat !== false && $stat['mtime'] < $cutoff) {
+                    ftruncate($handle, 0);
+                    fflush($handle);
+                }
+
+            } finally {
+                fclose($handle);
+            }
         }
     }
 }
