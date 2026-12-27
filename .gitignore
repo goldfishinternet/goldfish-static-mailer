@@ -1,8 +1,10 @@
 /vendor/
 /.idea/
+/.phpunit.cache/
 /.env
 /.env.*
-/config/config.php
+/config/*.php
+!/config/config.example.php
 /storage/*
 !/storage/.gitkeep
 

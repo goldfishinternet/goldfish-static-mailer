@@ -77,6 +77,13 @@ try {
 
     $config = require $basePath . '/config/config.php';
 
+    if (isset($emailOverrides) && is_array($emailOverrides)) {
+        $config['email'] = array_replace(
+            $config['email'],
+            $emailOverrides
+        );
+    }
+
     $messages = $config['messages'];
 
     // Visitor IP address

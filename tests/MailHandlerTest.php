@@ -22,6 +22,7 @@ final class MailHandlerTest extends TestCase
             'from_address' => 'mailer@example.com',
             'from_name'    => 'Example Website',
             'recipients'   => ['enquiries@example.com'],
+            'bcc'          => [],
             'subject'      => 'New Website Enquiry',
             'heading'      => 'Website Enquiry',
         ];
@@ -100,6 +101,22 @@ final class MailHandlerTest extends TestCase
             2,
             $this->mail->getToAddresses()
         );
+    }
+
+    public function testConfiguredBccRecipientsAreUsed(): void
+    {
+        $this->config['email']['bcc'] = [
+            'test@example.com',
+            'audit@example.com',
+        ];
+
+        $this->sendTestMessage();
+
+        $bcc = $this->mail->getBccAddresses();
+
+        self::assertCount(2, $bcc);
+        self::assertSame('test@example.com', $bcc[0][0]);
+        self::assertSame('audit@example.com', $bcc[1][0]);
     }
 
     public function testVisitorIsUsedAsReplyTo(): void

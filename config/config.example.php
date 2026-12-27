@@ -24,6 +24,11 @@ return [
     |--------------------------------------------------------------------------
     */
 
+    'transport' => [
+        'driver'        => 'smtp', // smtp or sendmail
+        'sendmail_path' => '/usr/sbin/sendmail',
+    ],
+
     'smtp' => [
         'host'       => 'smtp.example.com',
         'port'       => 587,
@@ -45,6 +50,10 @@ return [
         'recipients' => [
             'enquiries@example.com',
         ],
+
+        // Optional blind-copy recipients. Keep this empty in production
+        // unless every enquiry should also be copied to these addresses.
+        'bcc' => [],
 
         'subject' => 'New Website Enquiry',
         'heading' => 'Website Enquiry',

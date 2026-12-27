@@ -92,6 +92,10 @@ final class MailHandler
             $mail->addAddress($recipient);
         }
 
+        foreach ($email['bcc'] ?? [] as $recipient) {
+            $mail->addBCC($recipient);
+        }
+
         $mail->addReplyTo(
             $fields['Email'],
             $fields['FullName']
